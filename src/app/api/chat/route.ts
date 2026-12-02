@@ -152,28 +152,74 @@ async function openUpstreamStream(
 
   // Google Gemini
   const alternating = mergeAlternatingMessages(messages);
-  const encodedModel = encodeURIComponent(model);
-  return fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:streamGenerateContent?alt=sse&key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: "POST",
-      signal,
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ...(systemPrompt
-          ? { systemInstruction: { parts: [{ text: systemPrompt }] } }
-          : {}),
-        contents: alternating.map((m) => ({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }],
-        })),
-      }),
+  const callGemini = (targetModel: string) =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        targetModel
+      )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...(systemPrompt
+            ? { systemInstruction: { parts: [{ text: systemPrompt }] } }
+            : {}),
+          contents: alternating.map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          })),
+        }),
+      }
+    );
+
+  const firstRes = await callGemini(model);
+  if (firstRes.status !== 404) {
+    return firstRes;
+  }
+
+  // Auto-discover an active generateContent model for this Gemini key on 404
+  try {
+    const listRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      { signal }
+    );
+    if (listRes.ok) {
+      const listJson = (await listRes.json()) as {
+        models?: Array<{
+          name?: string;
+          supportedGenerationMethods?: string[];
+        }>;
+      };
+      const candidates = (listJson.models || []).filter(
+        (m) =>
+          m.name?.startsWith("models/gemini") &&
+          m.supportedGenerationMethods?.includes("generateContent") &&
+          !m.name.includes("embedding") &&
+          !m.name.includes("imagen")
+      );
+      const wantPro = model.toLowerCase().includes("pro");
+      const preferred =
+        candidates.find((m) =>
+          wantPro
+            ? m.name!.includes("pro") || m.name!.includes("hydrogen")
+            : m.name!.includes("flash")
+        ) || candidates[0];
+
+      if (preferred?.name) {
+        const cleanId = preferred.name.replace(/^models\//, "");
+        return callGemini(cleanId);
+      }
     }
-  );
+  } catch {
+    // Fall through and return original 404 response
+  }
+
+  return firstRes;
 }
 
 export async function POST(req: NextRequest) {

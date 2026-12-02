@@ -10,6 +10,7 @@ export const PROVIDER_META: Record<
     docsUrl: string;
     description: string;
     badgeColor: string;
+    expectedPrefix: string;
   }
 > = {
   openrouter: {
@@ -18,20 +19,23 @@ export const PROVIDER_META: Record<
     docsUrl: "https://openrouter.ai/keys",
     description: "One key unlocks free (:free) & paid models across all providers.",
     badgeColor: "#6366f1",
+    expectedPrefix: "sk-or-",
   },
   openai: {
     label: "OpenAI (ChatGPT)",
-    placeholder: "sk-proj-...",
+    placeholder: "sk-proj-... or sk-...",
     docsUrl: "https://platform.openai.com/api-keys",
     description: "Direct access to OpenAI GPT models.",
     badgeColor: "#10a37f",
+    expectedPrefix: "sk-",
   },
   anthropic: {
     label: "Anthropic (Claude)",
-    placeholder: "sk-ant-...",
+    placeholder: "sk-ant-api03-...",
     docsUrl: "https://console.anthropic.com/settings/keys",
     description: "Direct access to Claude models.",
     badgeColor: "#d97757",
+    expectedPrefix: "sk-ant-",
   },
   google: {
     label: "Google (Gemini)",
@@ -39,6 +43,7 @@ export const PROVIDER_META: Record<
     docsUrl: "https://aistudio.google.com/apikey",
     description: "Direct access to Gemini (free tier on Google AI Studio).",
     badgeColor: "#4285f4",
+    expectedPrefix: "AIza",
   },
   deepseek: {
     label: "DeepSeek",
@@ -46,6 +51,7 @@ export const PROVIDER_META: Record<
     docsUrl: "https://platform.deepseek.com/api_keys",
     description: "Direct access to DeepSeek models.",
     badgeColor: "#4f46e5",
+    expectedPrefix: "sk-",
   },
 };
 
