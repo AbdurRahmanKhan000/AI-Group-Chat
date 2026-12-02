@@ -124,11 +124,12 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-all-star",
       name: "All-Star AI Council",
       emoji: "🧠",
-      description: "Claude, Gemini, ChatGPT & DeepSeek together in one room",
+      description: "Claude, Gemini, ChatGPT & DeepSeek",
       memberIds: squadMembers,
       modelRoles: roleMap(squadMembers),
       contextLimit: 20,
       debateRounds: 1,
+      lastMessagePreview: "Mention @claude, @gemini, @gpt, @deepseek or @all",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 3000,
@@ -138,7 +139,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-code-squad",
       name: "Code & Architecture",
       emoji: "💻",
-      description: "Fast coding, code reviews & system design",
+      description: "Claude, DeepSeek V3 & GPT-4.1",
       memberIds: codeMembers,
       modelRoles: roleMap(codeMembers, {
         "claude-sonnet-4": "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
@@ -147,6 +148,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       }),
       contextLimit: 24,
       debateRounds: 1,
+      lastMessagePreview: "Ready for code reviews & system design",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 2000,
@@ -156,7 +158,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-debate-club",
       name: "Debate Arena",
       emoji: "⚡",
-      description: "Pit models against each other with Discuss Mode",
+      description: "AI-to-AI Discuss Mode",
       memberIds: debateMembers,
       modelRoles: roleMap(debateMembers, {
         "claude-sonnet-4": "Careful ethicist & nuance finder. Highlight trade-offs and human impact.",
@@ -166,6 +168,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       }),
       contextLimit: 16,
       debateRounds: 2,
+      lastMessagePreview: "Send a topic, then tap Discuss",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 1000,
@@ -173,41 +176,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
     },
   ];
 
-  const messages: ChatMessage[] = [
-    {
-      id: "msg-welcome-1",
-      roomId: "room-all-star",
-      senderType: "system",
-      senderId: "system",
-      senderName: "System",
-      content:
-        "Welcome to your private AI Group Chat! Add your API keys (OpenRouter or direct Gemini / Claude / OpenAI / DeepSeek keys) in Settings, then type `@claude`, `@gemini`, `@gpt`, `@deepseek`, or `@all` to start chatting. All keys and chats stay 100% in your browser.",
-      status: "done",
-      createdAt: now,
-    },
-    {
-      id: "msg-welcome-2",
-      roomId: "room-code-squad",
-      senderType: "system",
-      senderId: "system",
-      senderName: "System",
-      content:
-        "Tip: Hover over any AI reply and click Reply to quote-reply to that specific model, or use Summarize Older Chat in the top bar to keep long coding sessions fast and cheap.",
-      status: "done",
-      createdAt: now - 1000,
-    },
-    {
-      id: "msg-welcome-3",
-      roomId: "room-debate-club",
-      senderType: "system",
-      senderId: "system",
-      senderName: "System",
-      content:
-        "Send a topic with `@all` and then click **Discuss** in the header to watch the models debate and respond to each other automatically!",
-      status: "done",
-      createdAt: now - 2000,
-    },
-  ];
+  const messages: ChatMessage[] = [];
 
   return { rooms, messages };
 }

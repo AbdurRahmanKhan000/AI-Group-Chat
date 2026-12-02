@@ -3,26 +3,36 @@
 @layer base {
   :root {
     --wa-bg: #efeae2;
+    --wa-rail: #f0f2f5;
     --wa-sidebar: #ffffff;
     --wa-header: #f0f2f5;
+    --wa-hover: #f5f6f6;
+    --wa-active: #ebebeb;
+    --wa-input: #ffffff;
     --wa-bubble-user: #d9fdd3;
     --wa-bubble-ai: #ffffff;
     --wa-border: #e9edef;
     --wa-text: #111b21;
     --wa-muted: #667781;
     --wa-accent: #00a884;
+    --wa-tick: #53bdeb;
   }
 
   .dark {
     --wa-bg: #0b141a;
+    --wa-rail: #202c33;
     --wa-sidebar: #111b21;
     --wa-header: #202c33;
+    --wa-hover: #202c33;
+    --wa-active: #2a3942;
+    --wa-input: #2a3942;
     --wa-bubble-user: #005c4b;
     --wa-bubble-ai: #202c33;
-    --wa-border: #2a3942;
+    --wa-border: #222e35;
     --wa-text: #e9edef;
     --wa-muted: #8696a0;
     --wa-accent: #00a884;
+    --wa-tick: #53bdeb;
   }
 
   body {
@@ -32,11 +42,10 @@
   }
 }
 
-/* Subtle WhatsApp-like chat wallpaper pattern */
+/* Authentic subtle WhatsApp-style geometric doodle wallpaper */
 .wa-wallpaper {
   background-color: var(--wa-bg);
-  background-image: radial-gradient(rgba(128, 128, 128, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%238696a0' stroke-opacity='0.06' stroke-width='1.2'%3E%3Ccircle cx='18' cy='18' r='6'/%3E%3Cpath d='M54 12h12v10H58l-4 4V12z'/%3E%3Cpath d='M16 56l6-6 6 6-6 6-6-6z'/%3E%3Cpath d='M52 54c4-4 10-4 14 0'/%3E%3Ccircle cx='59' cy='61' r='2'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* Clean custom scrollbar */
@@ -48,23 +57,24 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(134, 150, 160, 0.35);
+  background: rgba(134, 150, 160, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(134, 150, 160, 0.55);
+  background: rgba(134, 150, 160, 0.5);
 }
 
-/* Highlight.js / code block styling inside markdown */
+/* Code block styling inside markdown */
 .prose pre {
-  background: #1e293b;
-  color: #f8fafc;
+  background: #0d161c;
+  color: #e9edef;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   overflow-x: auto;
   font-size: 0.82rem;
   line-height: 1.5;
   margin: 0.5rem 0;
+  border: 1px solid rgba(134, 150, 160, 0.16);
 }
 .prose code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -101,7 +111,7 @@
   font-size: 0.85rem;
 }
 .prose th, .prose td {
-  border: 1px solid rgba(128, 128, 128, 0.3);
+  border: 1px solid rgba(128, 128, 128, 0.28);
   padding: 0.35rem 0.5rem;
   text-align: left;
 }

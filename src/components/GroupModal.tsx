@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Lock, Plus, Users, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Users,
+  X,
+} from "lucide-react";
 import { resolveModelRoute } from "@/lib/models";
 import type { ApiKeys, ChatRoom, ModelDefinition } from "@/lib/types";
 
@@ -28,15 +36,20 @@ export default function GroupModal({
 }: GroupModalProps) {
   const [name, setName] = useState(existingRoom?.name || "");
   const [emoji, setEmoji] = useState(existingRoom?.emoji || "🧠");
-  const [description, setDescription] = useState(
-    existingRoom?.description || ""
-  );
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [memberIds, setMemberIds] = useState<string[]>(
-    existingRoom?.memberIds || ["claude-sonnet-4", "gemini-2.5-pro", "gpt-4o"]
+    existingRoom?.memberIds || [
+      "claude-sonnet-4",
+      "gemini-2.5-pro",
+      "gpt-4o",
+      "deepseek-r1",
+    ]
   );
   const [modelRoles, setModelRoles] = useState<Record<string, string>>(
     existingRoom?.modelRoles || {}
   );
+  const [editingPersonaId, setEditingPersonaId] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [contextLimit, setContextLimit] = useState<number>(
     existingRoom?.contextLimit ?? 20
   );
@@ -44,10 +57,9 @@ export default function GroupModal({
     existingRoom?.debateRounds ?? 1
   );
 
-  // Custom OpenRouter model state
+  // Custom OpenRouter model
   const [customSlug, setCustomSlug] = useState("");
   const [customName, setCustomName] = useState("");
-  const [customHandle, setCustomHandle] = useState("");
 
   if (!isOpen) return null;
 
@@ -60,12 +72,11 @@ export default function GroupModal({
   const handleAddCustom = () => {
     const slug = customSlug.trim();
     if (!slug) return;
-    const short =
-      customName.trim() || slug.split("/").pop() || "Custom Model";
-    const handle = (
-      customHandle.trim() ||
-      short.toLowerCase().replace(/[^a-z0-9_-]/g, "")
-    ).slice(0, 20);
+    const short = customName.trim() || slug.split("/").pop() || "Custom";
+    const handle = short
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "")
+      .slice(0, 20);
 
     const newModel: ModelDefinition = {
       id: `custom-${slug.replace(/[^a-zA-Z0-9_-]/g, "-")}`,
@@ -76,7 +87,7 @@ export default function GroupModal({
       openRouterModelId: slug,
       color: "#a855f7",
       avatarBg: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-      tagline: `Custom OpenRouter model (${slug})`,
+      tagline: `OpenRouter (${slug})`,
       defaultRole: "Helpful group chat participant.",
       inputPricePer1M: 1.0,
       outputPricePer1M: 3.0,
@@ -87,24 +98,31 @@ export default function GroupModal({
     setMemberIds((prev) => [...prev, newModel.id]);
     setCustomSlug("");
     setCustomName("");
-    setCustomHandle("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || memberIds.length === 0) return;
+    if (memberIds.length === 0) return;
+
+    const finalName = name.trim() || "New AI Group";
+    const selectedNames = memberIds
+      .map((id) => allModels.find((m) => m.id === id)?.shortName)
+      .filter(Boolean)
+      .join(", ");
 
     const now = Date.now();
     const room: ChatRoom = {
       id: existingRoom?.id || `room-${now}`,
-      name: name.trim(),
+      name: finalName,
       emoji,
-      description: description.trim() || `${memberIds.length} AI models`,
+      description: selectedNames || `${memberIds.length} AI models`,
       memberIds,
       modelRoles,
       contextLimit,
       contextSummary: existingRoom?.contextSummary,
       debateRounds,
+      lastMessagePreview: existingRoom?.lastMessagePreview,
+      lastSenderName: existingRoom?.lastSenderName,
       totalTokens: existingRoom?.totalTokens || 0,
       totalCost: existingRoom?.totalCost || 0,
       createdAt: existingRoom?.createdAt || now,
@@ -116,185 +134,178 @@ export default function GroupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-sidebar)] text-[var(--wa-text)] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-header)] px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs">
+      <form
+        onSubmit={handleSubmit}
+        className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-sidebar)] text-[var(--wa-text)] shadow-2xl"
+      >
+        {/* Sticky Header */}
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--wa-border)] bg-[var(--wa-header)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--wa-accent)]/15 text-[var(--wa-accent)]">
-              <Users className="h-5 w-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--wa-accent)]/15 text-[var(--wa-accent)]">
+              <Users className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-base font-semibold">
-                {existingRoom ? "Group Settings & Personas" : "Create AI Group"}
-              </h2>
-              <p className="text-xs text-[var(--wa-muted)]">
-                Choose AI models, assign roles, and tune context window
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold">
+              {existingRoom ? "Group Info" : "New Group"}
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
+            className="rounded-full p-1.5 text-[var(--wa-muted)] hover:bg-[var(--wa-active)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Group Name + Emoji */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium">Group Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Startup Brainstorm"
-                className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-header)]/50 px-3 py-2 text-sm outline-none focus:border-[var(--wa-accent)]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium">Icon</label>
-              <div className="flex flex-wrap gap-1">
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* Emoji + Group Name on one clean WhatsApp row */}
+          <div className="relative flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowEmojiPicker((v) => !v)}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--wa-border)] bg-[var(--wa-header)] text-2xl hover:border-[var(--wa-accent)]"
+              title="Change group icon"
+            >
+              {emoji}
+            </button>
+
+            {showEmojiPicker && (
+              <div className="absolute left-0 top-14 z-20 flex gap-1 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)] p-2 shadow-xl">
                 {EMOJI_OPTIONS.map((em) => (
                   <button
                     key={em}
                     type="button"
-                    onClick={() => setEmoji(em)}
-                    className={`h-8 w-8 rounded-lg border text-sm transition ${
-                      emoji === em
-                        ? "border-[var(--wa-accent)] bg-[var(--wa-accent)]/20"
-                        : "border-[var(--wa-border)] hover:bg-black/5 dark:hover:bg-white/5"
+                    onClick={() => {
+                      setEmoji(em);
+                      setShowEmojiPicker(false);
+                    }}
+                    className={`h-8 w-8 rounded-lg text-lg hover:bg-[var(--wa-active)] ${
+                      emoji === em ? "bg-[var(--wa-accent)]/25" : ""
                     }`}
                   >
                     {em}
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
+            )}
 
-          <div>
-            <label className="mb-1 block text-xs font-medium">Description</label>
             <input
               type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is this group for?"
-              className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-header)]/50 px-3 py-2 text-xs outline-none focus:border-[var(--wa-accent)]"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Group subject (e.g. Coding Squad)"
+              className="w-full border-b-2 border-[var(--wa-border)] bg-transparent py-2 text-sm font-medium outline-none focus:border-[var(--wa-accent)]"
             />
           </div>
 
-          {/* Context & Debate settings */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)]/40 p-3">
-              <label className="mb-1 block text-xs font-semibold">
-                Smart Context Window
-              </label>
-              <select
-                value={contextLimit}
-                onChange={(e) => setContextLimit(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
-              >
-                <option value={10}>Last 10 messages (Fastest & Cheapest)</option>
-                <option value={20}>Last 20 messages (Balanced)</option>
-                <option value={40}>Last 40 messages (Deep Context)</option>
-                <option value={0}>All messages (Full History)</option>
-              </select>
-            </div>
-            <div className="rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)]/40 p-3">
-              <label className="mb-1 block text-xs font-semibold">
-                Discuss / Debate Rounds
-              </label>
-              <select
-                value={debateRounds}
-                onChange={(e) => setDebateRounds(Number(e.target.value))}
-                className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
-              >
-                <option value={1}>1 Round (Each model replies once)</option>
-                <option value={2}>2 Rounds (Models react to each other)</option>
-                <option value={3}>3 Rounds (Extended debate)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Model Selection & Personas */}
+          {/* Clean 2-column Member Selector */}
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label className="text-xs font-semibold">
-                Group Members ({memberIds.length} selected)
-              </label>
-              <span className="text-[11px] text-[var(--wa-muted)]">
-                Customize each model&apos;s persona below
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-medium text-[var(--wa-muted)]">
+                Participants ({memberIds.length} selected)
               </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMemberIds(allModels.map((m) => m.id))}
+                  className="text-[11px] text-[var(--wa-accent)] hover:underline"
+                >
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMemberIds([])}
+                  className="text-[11px] text-[var(--wa-muted)] hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
             </div>
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {allModels.map((model) => {
                 const selected = memberIds.includes(model.id);
                 const route = resolveModelRoute(model, keys);
                 return (
                   <div
                     key={model.id}
-                    className={`rounded-xl border p-3 transition ${
+                    className={`rounded-xl border transition ${
                       selected
-                        ? "border-[var(--wa-accent)]/60 bg-[var(--wa-accent)]/5"
-                        : "border-[var(--wa-border)] bg-[var(--wa-header)]/30"
+                        ? "border-[var(--wa-accent)] bg-[var(--wa-accent)]/10"
+                        : "border-[var(--wa-border)] bg-[var(--wa-header)]/45 hover:bg-[var(--wa-hover)]"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between px-3 py-2.5">
                       <button
                         type="button"
                         onClick={() => toggleMember(model.id)}
-                        className="flex items-center gap-2.5 text-left"
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                       >
                         <div
-                          className={`flex h-5 w-5 items-center justify-center rounded border ${
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                             selected
                               ? "border-[var(--wa-accent)] bg-[var(--wa-accent)] text-white"
                               : "border-[var(--wa-muted)]"
                           }`}
                         >
-                          {selected && <Check className="h-3.5 w-3.5" />}
+                          {selected && <Check className="h-3 w-3" />}
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2 text-xs font-semibold">
-                            <span style={{ color: model.color }}>
-                              {model.name}
-                            </span>
-                            <span className="font-mono text-[10px] text-[var(--wa-muted)]">
-                              @{model.handle}
-                            </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold truncate">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: model.color }}
+                            />
+                            <span className="truncate">{model.name}</span>
                           </div>
-                          <div className="text-[11px] text-[var(--wa-muted)]">
-                            {model.tagline}
+                          <div className="flex items-center gap-1.5 text-[10px] text-[var(--wa-muted)]">
+                            <span className="font-mono">@{model.handle}</span>
+                            <span>·</span>
+                            <span
+                              className={
+                                route.available
+                                  ? "text-emerald-400"
+                                  : "text-amber-400"
+                              }
+                            >
+                              {route.available ? "Ready" : "Key needed"}
+                            </span>
                           </div>
                         </div>
                       </button>
 
-                      {!route.available && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-400">
-                          <Lock className="h-2.5 w-2.5" /> Needs key
-                        </span>
+                      {selected && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingPersonaId((cur) =>
+                              cur === model.id ? null : model.id
+                            )
+                          }
+                          className="ml-1 rounded p-1 text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+                          title="Edit AI role/persona"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
 
-                    {selected && (
-                      <div className="mt-2.5 pl-7">
+                    {selected && editingPersonaId === model.id && (
+                      <div className="border-t border-[var(--wa-border)] px-3 py-2">
                         <input
                           type="text"
-                          value={
-                            modelRoles[model.id] ?? model.defaultRole
-                          }
+                          value={modelRoles[model.id] ?? model.defaultRole}
                           onChange={(e) =>
                             setModelRoles((prev) => ({
                               ...prev,
                               [model.id]: e.target.value,
                             }))
                           }
-                          placeholder="System persona for this model..."
-                          className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-[11px] text-[var(--wa-text)] outline-none focus:border-[var(--wa-accent)]"
+                          placeholder="Custom persona..."
+                          className="w-full rounded-md border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-[11px] outline-none focus:border-[var(--wa-accent)]"
                         />
                       </div>
                     )}
@@ -304,63 +315,106 @@ export default function GroupModal({
             </div>
           </div>
 
-          {/* Add Custom OpenRouter Model */}
-          <div className="rounded-xl border border-dashed border-[var(--wa-border)] p-3">
-            <div className="mb-2 text-xs font-semibold">
-              Add Any OpenRouter Model
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={customSlug}
-                onChange={(e) => setCustomSlug(e.target.value)}
-                placeholder="e.g. qwen/qwen-2.5-72b-instruct"
-                className="rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
-              />
-              <input
-                type="text"
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder="Display name (e.g. Qwen 72B)"
-                className="rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
-              />
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={customHandle}
-                  onChange={(e) => setCustomHandle(e.target.value)}
-                  placeholder="@handle"
-                  className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustom}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--wa-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
+          {/* Collapsible Advanced Settings */}
+          <div className="rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)]/35">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg border border-[var(--wa-border)] px-4 py-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5"
+              onClick={() => setShowAdvanced((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-medium text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
             >
-              Cancel
+              <span>Advanced (Context Window, Debate Rounds & Custom Models)</span>
+              {showAdvanced ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
             </button>
-            <button
-              type="submit"
-              disabled={!name.trim() || memberIds.length === 0}
-              className="rounded-lg bg-[var(--wa-accent)] px-5 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {existingRoom ? "Save Changes" : "Create Group"}
-            </button>
+
+            {showAdvanced && (
+              <div className="border-t border-[var(--wa-border)] p-3.5 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--wa-muted)]">
+                      Context Window
+                    </label>
+                    <select
+                      value={contextLimit}
+                      onChange={(e) => setContextLimit(Number(e.target.value))}
+                      className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
+                    >
+                      <option value={10}>Last 10 messages</option>
+                      <option value={20}>Last 20 messages</option>
+                      <option value={40}>Last 40 messages</option>
+                      <option value={0}>All messages</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-[var(--wa-muted)]">
+                      Discuss Rounds
+                    </label>
+                    <select
+                      value={debateRounds}
+                      onChange={(e) => setDebateRounds(Number(e.target.value))}
+                      className="w-full rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
+                    >
+                      <option value={1}>1 Round</option>
+                      <option value={2}>2 Rounds</option>
+                      <option value={3}>3 Rounds</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] text-[var(--wa-muted)]">
+                    Add OpenRouter Model
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={customSlug}
+                      onChange={(e) => setCustomSlug(e.target.value)}
+                      placeholder="qwen/qwen-2.5-72b-instruct"
+                      className="flex-1 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={customName}
+                      onChange={(e) => setCustomName(e.target.value)}
+                      placeholder="Name"
+                      className="w-28 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-2.5 py-1.5 text-xs outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustom}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--wa-accent)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        </form>
-      </div>
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--wa-border)] bg-[var(--wa-header)] px-5 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-4 py-1.5 text-xs font-medium text-[var(--wa-muted)] hover:bg-[var(--wa-active)]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={memberIds.length === 0}
+            className="rounded-lg bg-[var(--wa-accent)] px-5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-40"
+          >
+            {existingRoom ? "Save" : "Create Group"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

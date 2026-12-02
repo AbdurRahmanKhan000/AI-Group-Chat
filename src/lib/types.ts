@@ -44,6 +44,8 @@ export interface ChatRoom {
   contextLimit: number; // number of recent messages to include (0 = all)
   contextSummary?: string; // summarized older conversation
   debateRounds: number; // default rounds for Discuss Mode
+  lastMessagePreview?: string;
+  lastSenderName?: string;
   totalTokens: number;
   totalCost: number;
   createdAt: number;
