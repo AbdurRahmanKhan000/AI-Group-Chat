@@ -6,8 +6,12 @@ import {
   Download,
   KeyRound,
   Lock,
+  MessageSquare,
   MessageSquarePlus,
   Moon,
+  MoreVertical,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Send,
   Settings2,
@@ -50,8 +54,33 @@ import {
 import type { ApiKeys, ChatMessage, ChatRoom, ModelDefinition } from "@/lib/types";
 import ApiKeysModal from "./ApiKeysModal";
 import GroupModal from "./GroupModal";
+import Logo from "./Logo";
 import MessageBubble from "./MessageBubble";
 import PrivacyModal from "./PrivacyModal";
+
+function formatShortDate(ts: number): string {
+  const d = new Date(ts);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  return d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+function formatDateDivider(ts: number): string {
+  const d = new Date(ts);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  if (d.toDateString() === now.toDateString()) return "TODAY";
+  if (d.toDateString() === yesterday.toDateString()) return "YESTERDAY";
+  return d.toLocaleDateString([], {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 export default function ChatApp() {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
@@ -60,8 +89,14 @@ export default function ChatApp() {
   const [keys, setKeys] = useState<ApiKeys>(DEFAULT_API_KEYS);
   const [customModels, setCustomModels] = useState<ModelDefinition[]>([]);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [searchQuery, setSearchQuery] = useState("");
+
+  // Layout & Search
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileView, setMobileView] = useState<"sidebar" | "chat">("chat");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showInChatSearch, setShowInChatSearch] = useState(false);
+  const [inChatSearch, setInChatSearch] = useState("");
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
 
   // Composer & @mention state
   const [input, setInput] = useState("");
@@ -127,9 +162,11 @@ export default function ChatApp() {
     });
     setReplyTo(null);
     setSelectedPillIds([]);
+    setShowInChatSearch(false);
+    setInChatSearch("");
+    setShowHeaderMenu(false);
   }, [activeRoomId]);
 
-  // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, typingModels.length]);
@@ -194,20 +231,24 @@ export default function ChatApp() {
     const updatedRoom: ChatRoom = {
       ...activeRoom,
       contextSummary: undefined,
+      lastMessagePreview: undefined,
+      lastSenderName: undefined,
       totalTokens: 0,
       totalCost: 0,
       updatedAt: Date.now(),
     };
     await saveRoom(updatedRoom);
-    setRooms((prev) => prev.map((r) => (r.id === updatedRoom.id ? updatedRoom : r)));
+    setRooms((prev) =>
+      prev.map((r) => (r.id === updatedRoom.id ? updatedRoom : r))
+    );
     setMessages([]);
+    setShowHeaderMenu(false);
   };
 
   const handleExportMarkdown = () => {
     if (!activeRoom) return;
     const lines = [
       `# ${activeRoom.emoji} ${activeRoom.name}`,
-      `> ${activeRoom.description}`,
       "",
       ...messages.map((m) => {
         const time = new Date(m.createdAt).toLocaleString();
@@ -221,6 +262,7 @@ export default function ChatApp() {
     a.download = `${activeRoom.name.toLowerCase().replace(/\s+/g, "-")}.md`;
     a.click();
     URL.revokeObjectURL(url);
+    setShowHeaderMenu(false);
   };
 
   const stopGeneration = () => {
@@ -230,9 +272,35 @@ export default function ChatApp() {
     setIsDebating(false);
   };
 
-  /**
-   * Streams a single model reply and persists it to state + IndexedDB.
-   */
+  const updateRoomPreview = useCallback(
+    (
+      roomId: string,
+      preview: string,
+      senderName: string,
+      tokDelta = 0,
+      costDelta = 0
+    ) => {
+      setRooms((prev) =>
+        prev
+          .map((r) => {
+            if (r.id !== roomId) return r;
+            const next: ChatRoom = {
+              ...r,
+              lastMessagePreview: preview.slice(0, 80),
+              lastSenderName: senderName,
+              totalTokens: r.totalTokens + tokDelta,
+              totalCost: r.totalCost + costDelta,
+              updatedAt: Date.now(),
+            };
+            saveRoom(next);
+            return next;
+          })
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+      );
+    },
+    []
+  );
+
   const runSingleModelTurn = useCallback(
     async (
       model: ModelDefinition,
@@ -240,12 +308,13 @@ export default function ChatApp() {
       historySnapshot: ChatMessage[],
       signal: AbortSignal,
       extraInstruction?: string,
-      replyContext?: ChatMessage | null
+      replyContext?: ChatMessage | null,
+      replaceMessageId?: string
     ): Promise<ChatMessage | null> => {
       const route = resolveModelRoute(model, keys);
       if (!route.available || !route.provider) {
         const errMsg: ChatMessage = {
-          id: `msg-${Date.now()}-${model.id}`,
+          id: replaceMessageId || `msg-${Date.now()}-${model.id}`,
           roomId: room.id,
           senderType: "ai",
           senderId: model.id,
@@ -253,15 +322,21 @@ export default function ChatApp() {
           senderColor: model.color,
           content: "",
           status: "error",
-          errorMessage: `No API key found for ${model.name}. Add an OpenRouter or ${model.nativeProvider} key in Settings.`,
+          errorMessage: `Missing API key for ${model.name}.`,
           createdAt: Date.now(),
         };
-        setMessages((prev) => [...prev, errMsg]);
+        setMessages((prev) =>
+          replaceMessageId
+            ? prev.map((m) => (m.id === replaceMessageId ? errMsg : m))
+            : [...prev, errMsg]
+        );
         await saveMessage(errMsg);
         return errMsg;
       }
 
-      const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const msgId =
+        replaceMessageId ||
+        `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const placeholder: ChatMessage = {
         id: msgId,
         roomId: room.id,
@@ -279,7 +354,11 @@ export default function ChatApp() {
         createdAt: Date.now(),
       };
 
-      setMessages((prev) => [...prev, placeholder]);
+      setMessages((prev) =>
+        replaceMessageId
+          ? prev.map((m) => (m.id === replaceMessageId ? placeholder : m))
+          : [...prev, placeholder]
+      );
       setTypingModels((prev) =>
         prev.includes(model.shortName) ? prev : [...prev, model.shortName]
       );
@@ -338,7 +417,7 @@ export default function ChatApp() {
         });
       } catch (err) {
         if (signal.aborted) {
-          errorMsg = accContent ? undefined : "Stopped by user.";
+          errorMsg = accContent ? undefined : "Stopped.";
         } else {
           errorMsg = err instanceof Error ? err.message : "Request failed.";
         }
@@ -361,26 +440,19 @@ export default function ChatApp() {
       setTypingModels((prev) => prev.filter((n) => n !== model.shortName));
       await saveMessage(finalMessage);
 
-      if (finalInputTok > 0 || finalOutputTok > 0 || finalCost > 0) {
-        const tokDelta = finalInputTok + finalOutputTok;
-        setRooms((prev) =>
-          prev.map((r) => {
-            if (r.id !== room.id) return r;
-            const nextRoom = {
-              ...r,
-              totalTokens: r.totalTokens + tokDelta,
-              totalCost: r.totalCost + finalCost,
-              updatedAt: Date.now(),
-            };
-            saveRoom(nextRoom);
-            return nextRoom;
-          })
+      if (accContent) {
+        updateRoomPreview(
+          room.id,
+          accContent.replace(/[#*`]/g, ""),
+          model.shortName,
+          finalInputTok + finalOutputTok,
+          finalCost
         );
       }
 
       return finalMessage;
     },
-    [keys, roomModels]
+    [keys, roomModels, updateRoomPreview]
   );
 
   const handleSend = async () => {
@@ -418,11 +490,11 @@ export default function ChatApp() {
     setReplyTo(null);
     setMentionQuery(null);
     await saveMessage(userMessage);
+    updateRoomPreview(activeRoom.id, userText, "You");
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    // Stream all targeted models in parallel
     await Promise.all(
       targets.map((model) =>
         runSingleModelTurn(
@@ -439,9 +511,26 @@ export default function ChatApp() {
     abortControllerRef.current = null;
   };
 
-  /**
-   * Discuss / Debate Mode: models take turns reacting to each other's latest messages.
-   */
+  const handleRetryMessage = async (failedMsg: ChatMessage) => {
+    if (!activeRoom) return;
+    const model = allModels.find((m) => m.id === failedMsg.senderId);
+    if (!model) return;
+    const idx = messages.findIndex((m) => m.id === failedMsg.id);
+    const historyBefore = idx > -1 ? messages.slice(0, idx) : messages;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    await runSingleModelTurn(
+      model,
+      activeRoom,
+      historyBefore,
+      controller.signal,
+      undefined,
+      null,
+      failedMsg.id
+    );
+    abortControllerRef.current = null;
+  };
+
   const handleDiscussMode = async () => {
     if (!activeRoom || typingModels.length > 0 || isDebating) return;
     if (!hasAnyApiKey(keys)) {
@@ -460,7 +549,7 @@ export default function ChatApp() {
         senderId: "system",
         senderName: "System",
         content:
-          "Discuss Mode needs at least **2 unlocked models** in this group. Add your OpenRouter or provider keys in Settings.",
+          "Discuss Mode requires at least **2 unlocked models**. Add API keys in Settings.",
         status: "done",
         createdAt: Date.now(),
       };
@@ -484,7 +573,7 @@ export default function ChatApp() {
             activeRoom,
             runningHistory,
             controller.signal,
-            `[Discuss Mode — Round ${round} of ${rounds}]: Read the other AI participants' latest replies carefully. Directly respond to their points—agree where warranted, challenge weak spots, or add a fresh angle. Keep it concise.`
+            `[Discuss Mode — Round ${round}/${rounds}]: Respond directly to the other AIs' latest messages—agree, challenge, or refine.`
           );
           if (reply && reply.content) {
             runningHistory = [...runningHistory, reply];
@@ -498,10 +587,8 @@ export default function ChatApp() {
     }
   };
 
-  /**
-   * Smart Context Summarize: condenses older messages using the first available model.
-   */
   const handleSummarizeContext = async () => {
+    setShowHeaderMenu(false);
     if (!activeRoom || isSummarizing || messages.length < 6) return;
     const available = roomModels.find(
       (m) => resolveModelRoute(m, keys).available
@@ -529,7 +616,7 @@ export default function ChatApp() {
         upstreamModelId: route.upstreamModelId,
         modelDef: available,
         systemPrompt:
-          "You are a concise conversation summarizer. Summarize the key decisions, code/technical facts, and open questions from this group chat transcript in bullet points under 250 words.",
+          "Summarize key decisions, facts, and open questions from this group chat in concise bullet points under 220 words.",
         messages: [{ role: "user", content: transcript }],
         signal: controller.signal,
         callbacks: {
@@ -559,7 +646,7 @@ export default function ChatApp() {
           senderType: "system",
           senderId: "system",
           senderName: "System",
-          content: `**Context Summarized** (pinned for future replies):\n\n${summaryText.trim()}`,
+          content: `**Pinned Summary:**\n\n${summaryText.trim()}`,
           status: "done",
           createdAt: Date.now(),
         };
@@ -571,14 +658,14 @@ export default function ChatApp() {
     }
   };
 
-  // @mention autocomplete candidates
+  // @mention autocomplete
   const mentionCandidates = useMemo(() => {
     if (mentionQuery === null) return [];
     const q = mentionQuery.toLowerCase();
     const allEntry = {
       id: "all",
       handle: "all",
-      name: "Everyone in Group",
+      name: "All group models",
       color: "#00a884",
     };
     const list = [
@@ -669,6 +756,16 @@ export default function ChatApp() {
     );
   }, [rooms, searchQuery]);
 
+  const visibleMessages = useMemo(() => {
+    const q = inChatSearch.trim().toLowerCase();
+    if (!q) return messages;
+    return messages.filter(
+      (m) =>
+        m.content.toLowerCase().includes(q) ||
+        m.senderName.toLowerCase().includes(q)
+    );
+  }, [messages, inChatSearch]);
+
   const unlockedModelsCount = useMemo(
     () => allModels.filter((m) => resolveModelRoute(m, keys).available).length,
     [allModels, keys]
@@ -676,161 +773,220 @@ export default function ChatApp() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--wa-bg)] text-[var(--wa-text)]">
-      {/* LEFT SIDEBAR (WhatsApp Chat List) */}
-      <aside
-        className={`${
-          mobileView === "sidebar" ? "flex" : "hidden"
-        } md:flex w-full md:w-[340px] lg:w-[370px] shrink-0 flex-col border-r border-[var(--wa-border)] bg-[var(--wa-sidebar)]`}
-      >
-        {/* Sidebar Top Bar */}
-        <div className="flex items-center justify-between bg-[var(--wa-header)] px-4 py-3 border-b border-[var(--wa-border)]">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--wa-accent)] text-white font-bold shadow-sm">
-              AI
-            </div>
-            <div>
-              <h1 className="text-sm font-bold leading-tight">{APP_NAME}</h1>
-              <p className="text-[11px] text-[var(--wa-muted)]">
-                {unlockedModelsCount} models active
-              </p>
-            </div>
-          </div>
+      {/* FAR-LEFT WHATSAPP WEB NAVIGATION RAIL (desktop) */}
+      <nav className="hidden md:flex w-[58px] shrink-0 flex-col items-center justify-between border-r border-[var(--wa-border)] bg-[var(--wa-rail)] py-3">
+        <div className="flex flex-col items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            className="rounded-xl p-1 hover:bg-[var(--wa-active)] transition"
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <Logo size={32} />
+          </button>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setShowKeysModal(true)}
-              className={`rounded-lg p-2 transition ${
-                unlockedModelsCount === 0
-                  ? "bg-amber-500/20 text-amber-400 animate-pulse"
-                  : "text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-              }`}
-              title="API Keys (BYOK)"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingRoom(null);
-                setShowGroupModal(true);
-              }}
-              className="rounded-lg p-2 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-              title="New AI Group"
-            >
-              <MessageSquarePlus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPrivacyModal(true)}
-              className="rounded-lg p-2 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-              title="Security & Privacy Policy"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-lg p-2 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-              title="Toggle theme"
-            >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+            title={sidebarCollapsed ? "Expand chats" : "Collapse chats"}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-5 w-5" />
+            ) : (
+              <PanelLeftClose className="h-5 w-5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarCollapsed(false);
+              setMobileView("sidebar");
+            }}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--wa-active)] text-[var(--wa-text)]"
+            title="Chats"
+          >
+            <MessageSquare className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingRoom(null);
+              setShowGroupModal(true);
+            }}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+            title="New Group"
+          >
+            <MessageSquarePlus className="h-5 w-5" />
+          </button>
         </div>
 
-        {/* Search bar */}
-        <div className="p-2.5 border-b border-[var(--wa-border)]">
-          <div className="flex items-center gap-2 rounded-lg bg-[var(--wa-header)] px-3 py-1.5">
-            <Search className="h-4 w-4 text-[var(--wa-muted)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search groups..."
-              className="w-full bg-transparent text-xs outline-none placeholder:text-[var(--wa-muted)]"
-            />
-          </div>
-        </div>
+        <div className="flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowKeysModal(true)}
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full transition ${
+              unlockedModelsCount === 0
+                ? "bg-amber-500/20 text-amber-400"
+                : "text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+            }`}
+            title="API Keys"
+          >
+            <KeyRound className="h-5 w-5" />
+            {unlockedModelsCount === 0 && (
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400" />
+            )}
+          </button>
 
-        {/* Room List */}
-        <div className="flex-1 overflow-y-auto">
-          {filteredRooms.map((room) => {
-            const isActive = room.id === activeRoomId;
-            return (
-              <div
-                key={room.id}
-                onClick={() => {
-                  setActiveRoomId(room.id);
-                  setMobileView("chat");
-                }}
-                className={`group flex cursor-pointer items-center gap-3 border-b border-[var(--wa-border)]/60 px-3.5 py-3 transition ${
-                  isActive
-                    ? "bg-[var(--wa-header)]"
-                    : "hover:bg-[var(--wa-header)]/50"
-                }`}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--wa-accent)]/15 text-xl">
-                  {room.emoji}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-semibold">
-                      {room.name}
-                    </span>
-                    <span className="shrink-0 text-[10px] text-[var(--wa-muted)] tabular-nums">
-                      {room.totalCost > 0 ? formatCost(room.totalCost) : ""}
-                    </span>
-                  </div>
-                  <p className="truncate text-xs text-[var(--wa-muted)]">
-                    {room.description}
-                  </p>
-                  <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[var(--wa-muted)]">
-                    <span>{room.memberIds.length} AIs</span>
-                    {room.totalTokens > 0 && (
-                      <span>· {room.totalTokens.toLocaleString()} tok</span>
-                    )}
-                  </div>
-                </div>
-                {rooms.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteRoom(room.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 rounded p-1 text-[var(--wa-muted)] hover:text-red-400"
-                    title="Delete group"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Bottom Privacy Status */}
-        <div className="border-t border-[var(--wa-border)] bg-[var(--wa-header)]/40 px-3.5 py-2 text-[11px] text-[var(--wa-muted)] flex items-center justify-between">
-          <span className="flex items-center gap-1.5">
-            <Lock className="h-3 w-3 text-emerald-400" />
-            Local browser storage only
-          </span>
           <button
             type="button"
             onClick={() => setShowPrivacyModal(true)}
-            className="text-[var(--wa-accent)] hover:underline"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+            title="Privacy & Security"
           >
-            Privacy
+            <ShieldCheck className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+            title="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5" />
+            ) : (
+              <Moon className="h-5 w-5" />
+            )}
           </button>
         </div>
-      </aside>
+      </nav>
 
-      {/* RIGHT PANE (Active Group Chat) */}
+      {/* COLLAPSIBLE WHATSAPP CHAT LIST SIDEBAR */}
+      {!sidebarCollapsed && (
+        <aside
+          className={`${
+            mobileView === "sidebar" ? "flex" : "hidden"
+          } md:flex w-full md:w-[320px] lg:w-[350px] shrink-0 flex-col border-r border-[var(--wa-border)] bg-[var(--wa-sidebar)]`}
+        >
+          {/* Sidebar Header */}
+          <div className="flex h-[58px] items-center justify-between px-4 border-b border-[var(--wa-border)] bg-[var(--wa-sidebar)]">
+            <div className="flex items-center gap-2.5">
+              <div className="md:hidden">
+                <Logo size={28} />
+              </div>
+              <h1 className="text-lg font-bold tracking-tight">{APP_NAME}</h1>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingRoom(null);
+                  setShowGroupModal(true);
+                }}
+                className="rounded-full p-2 text-[var(--wa-muted)] hover:bg-[var(--wa-hover)] hover:text-[var(--wa-text)]"
+                title="New Group"
+              >
+                <MessageSquarePlus className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowKeysModal(true)}
+                className="md:hidden rounded-full p-2 text-[var(--wa-muted)] hover:bg-[var(--wa-hover)]"
+                title="API Keys"
+              >
+                <KeyRound className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                className="hidden md:flex rounded-full p-2 text-[var(--wa-muted)] hover:bg-[var(--wa-hover)] hover:text-[var(--wa-text)]"
+                title="Collapse sidebar"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* WhatsApp Search Input */}
+          <div className="px-3 py-2 border-b border-[var(--wa-border)]/60">
+            <div className="flex items-center gap-2.5 rounded-lg bg-[var(--wa-header)] px-3 py-1.5">
+              <Search className="h-4 w-4 text-[var(--wa-muted)]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search or start new group"
+                className="w-full bg-transparent text-xs outline-none placeholder:text-[var(--wa-muted)]"
+              />
+            </div>
+          </div>
+
+          {/* Chat List Rows */}
+          <div className="flex-1 overflow-y-auto">
+            {filteredRooms.map((room) => {
+              const isActive = room.id === activeRoomId;
+              const previewText = room.lastMessagePreview
+                ? room.lastSenderName
+                  ? `${room.lastSenderName}: ${room.lastMessagePreview}`
+                  : room.lastMessagePreview
+                : room.description;
+
+              return (
+                <div
+                  key={room.id}
+                  onClick={() => {
+                    setActiveRoomId(room.id);
+                    setMobileView("chat");
+                  }}
+                  className={`group flex cursor-pointer items-center gap-3 px-3.5 py-3 border-b border-[var(--wa-border)]/40 transition ${
+                    isActive
+                      ? "bg-[var(--wa-active)]"
+                      : "hover:bg-[var(--wa-hover)]"
+                  }`}
+                >
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--wa-header)] text-xl">
+                    {room.emoji}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[14.5px] font-medium">
+                        {room.name}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-[var(--wa-muted)] tabular-nums">
+                        {formatShortDate(room.updatedAt)}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-[12.5px] text-[var(--wa-muted)]">
+                        {previewText}
+                      </p>
+                      {rooms.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteRoom(room.id);
+                          }}
+                          className="opacity-0 group-hover:opacity-100 rounded p-1 text-[var(--wa-muted)] hover:text-red-400"
+                          title="Delete group"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+      )}
+
+      {/* RIGHT PANE (WhatsApp Active Chat) */}
       <main
         className={`${
           mobileView === "chat" ? "flex" : "hidden"
@@ -838,60 +994,80 @@ export default function ChatApp() {
       >
         {activeRoom ? (
           <>
-            {/* Chat Header */}
-            <header className="flex items-center justify-between gap-2 border-b border-[var(--wa-border)] bg-[var(--wa-header)] px-3 sm:px-5 py-2.5">
+            {/* WhatsApp Chat Header */}
+            <header className="relative flex h-[58px] items-center justify-between gap-2 border-b border-[var(--wa-border)] bg-[var(--wa-header)] px-3 sm:px-4">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMobileView("sidebar")}
-                  className="md:hidden rounded-lg p-1.5 text-[var(--wa-muted)] hover:bg-black/10"
+                  className="md:hidden rounded-full p-1.5 text-[var(--wa-muted)] hover:bg-[var(--wa-active)]"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--wa-accent)]/15 text-lg">
-                  {activeRoom.emoji}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h2 className="truncate text-sm font-semibold">
-                      {activeRoom.name}
-                    </h2>
-                    {activeRoom.totalTokens > 0 && (
-                      <span className="hidden sm:inline-block rounded-full bg-black/10 dark:bg-white/10 px-2 py-0.5 text-[10px] text-[var(--wa-muted)] tabular-nums">
-                        {activeRoom.totalTokens.toLocaleString()} tok ·{" "}
-                        {formatCost(activeRoom.totalCost)}
-                      </span>
-                    )}
+
+                {sidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarCollapsed(false)}
+                    className="hidden md:flex rounded-full p-1.5 text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+                    title="Expand sidebar"
+                  >
+                    <PanelLeftOpen className="h-5 w-5" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingRoom(activeRoom);
+                    setShowGroupModal(true);
+                  }}
+                  className="flex items-center gap-2.5 min-w-0 text-left"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--wa-sidebar)] text-lg">
+                    {activeRoom.emoji}
                   </div>
-                  <p className="truncate text-xs text-[var(--wa-muted)]">
-                    {typingModels.length > 0 ? (
-                      <span className="font-medium text-[var(--wa-accent)]">
-                        {typingModels.join(", ")} typing…
-                      </span>
-                    ) : (
-                      roomModels.map((m) => `@${m.handle}`).join(", ")
-                    )}
-                  </p>
-                </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="truncate text-[15px] font-semibold">
+                        {activeRoom.name}
+                      </h2>
+                      {activeRoom.totalCost > 0 && (
+                        <span className="hidden sm:inline-block rounded-full bg-black/15 px-2 py-0.5 text-[10px] text-[var(--wa-muted)] tabular-nums">
+                          {formatCost(activeRoom.totalCost)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-[12px] text-[var(--wa-muted)]">
+                      {typingModels.length > 0 ? (
+                        <span className="font-medium text-[var(--wa-accent)]">
+                          {typingModels.join(", ")} typing...
+                        </span>
+                      ) : (
+                        roomModels.map((m) => m.shortName).join(", ")
+                      )}
+                    </p>
+                  </div>
+                </button>
               </div>
 
-              {/* Header Action Buttons */}
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {/* Clean Header Controls */}
+              <div className="flex items-center gap-1 shrink-0">
                 {typingModels.length > 0 || isDebating ? (
                   <button
                     type="button"
                     onClick={stopGeneration}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/20 px-2.5 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/30"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/30"
                   >
-                    <Square className="h-3.5 w-3.5 fill-current" />
+                    <Square className="h-3 w-3 fill-current" />
                     Stop
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleDiscussMode}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--wa-accent)]/40 bg-[var(--wa-accent)]/10 px-2.5 py-1.5 text-xs font-medium text-[var(--wa-accent)] hover:bg-[var(--wa-accent)]/20"
-                    title="Let models reply to each other automatically"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--wa-accent)]/15 px-3 py-1.5 text-xs font-medium text-[var(--wa-accent)] hover:bg-[var(--wa-accent)]/25"
+                    title="Let models discuss together"
                   >
                     <Swords className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Discuss</span>
@@ -900,98 +1076,186 @@ export default function ChatApp() {
 
                 <button
                   type="button"
-                  onClick={handleSummarizeContext}
-                  disabled={isSummarizing || messages.length < 6}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--wa-border)] px-2.5 py-1.5 text-xs text-[var(--wa-muted)] hover:text-[var(--wa-text)] disabled:opacity-40"
-                  title="Summarize older messages into pinned context"
+                  onClick={() => setShowInChatSearch((v) => !v)}
+                  className="rounded-full p-2 text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+                  title="Search messages"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline">
-                    {isSummarizing ? "Summarizing..." : "Summarize"}
-                  </span>
+                  <Search className="h-4.5 w-4.5" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleExportMarkdown}
-                  className="rounded-lg p-2 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-                  title="Export chat as Markdown"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingRoom(activeRoom);
-                    setShowGroupModal(true);
-                  }}
-                  className="rounded-lg p-2 text-[var(--wa-muted)] hover:bg-black/10 dark:hover:bg-white/10"
-                  title="Group settings & personas"
-                >
-                  <Settings2 className="h-4 w-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClearCurrentChat}
-                  className="rounded-lg p-2 text-[var(--wa-muted)] hover:text-red-400"
-                  title="Clear messages in this group"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </header>
-
-            {/* Missing API keys callout banner */}
-            {!hasAnyApiKey(keys) && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs">
-                <span>
-                  <strong>Setup required:</strong> Add your OpenRouter or direct
-                  (Gemini / Claude / OpenAI / DeepSeek) API keys to start chatting.
-                </span>
                 <button
                   type="button"
                   onClick={() => setShowKeysModal(true)}
-                  className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-slate-950 hover:bg-amber-400"
+                  className={`rounded-full p-2 transition ${
+                    unlockedModelsCount === 0
+                      ? "bg-amber-500/20 text-amber-400"
+                      : "text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+                  }`}
+                  title="API Keys"
                 >
-                  Add API Keys
+                  <KeyRound className="h-4.5 w-4.5" />
+                </button>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowHeaderMenu((v) => !v)}
+                    className="rounded-full p-2 text-[var(--wa-muted)] hover:bg-[var(--wa-active)] hover:text-[var(--wa-text)]"
+                    title="More options"
+                  >
+                    <MoreVertical className="h-4.5 w-4.5" />
+                  </button>
+
+                  {showHeaderMenu && (
+                    <div className="absolute right-0 top-11 z-30 w-48 overflow-hidden rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)] py-1 shadow-xl text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRoom(activeRoom);
+                          setShowGroupModal(true);
+                          setShowHeaderMenu(false);
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[var(--wa-active)]"
+                      >
+                        <Settings2 className="h-4 w-4 text-[var(--wa-muted)]" />
+                        Group info
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSummarizeContext}
+                        disabled={isSummarizing || messages.length < 6}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[var(--wa-active)] disabled:opacity-40"
+                      >
+                        <Sparkles className="h-4 w-4 text-[var(--wa-muted)]" />
+                        {isSummarizing ? "Summarizing..." : "Summarize chat"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportMarkdown}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[var(--wa-active)]"
+                      >
+                        <Download className="h-4 w-4 text-[var(--wa-muted)]" />
+                        Export Markdown
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearCurrentChat}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-red-400 hover:bg-[var(--wa-active)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Clear messages
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            {/* In-chat Search Bar */}
+            {showInChatSearch && (
+              <div className="flex items-center gap-2 border-b border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-4 py-2">
+                <Search className="h-4 w-4 text-[var(--wa-muted)]" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={inChatSearch}
+                  onChange={(e) => setInChatSearch(e.target.value)}
+                  placeholder="Search messages in this group..."
+                  className="flex-1 bg-transparent text-xs outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInChatSearch("");
+                    setShowInChatSearch(false);
+                  }}
+                  className="text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
+                >
+                  <X className="h-4 w-4" />
                 </button>
               </div>
             )}
 
             {/* Message Feed */}
             <div className="flex-1 overflow-y-auto py-3">
-              {messages.map((msg) => (
-                <MessageBubble
-                  key={msg.id}
-                  message={msg}
-                  onReply={(m) => {
-                    setReplyTo(m);
-                    textareaRef.current?.focus();
-                  }}
-                />
-              ))}
+              {/* WhatsApp-style compact encryption/privacy pill */}
+              <div className="my-2 flex justify-center px-4">
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacyModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--wa-header)]/95 px-3 py-1.5 text-[11px] text-[var(--wa-muted)] shadow-xs hover:text-[var(--wa-text)]"
+                >
+                  <Lock className="h-3 w-3 text-[var(--wa-accent)]" />
+                  Keys &amp; chats are private to your browser
+                </button>
+              </div>
+
+              {/* Compact Setup Prompt when no keys exist */}
+              {!hasAnyApiKey(keys) && (
+                <div className="my-3 flex justify-center px-4">
+                  <div className="flex items-center gap-3 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)] px-4 py-2.5 text-xs shadow-sm">
+                    <span>Add your API keys to start chatting</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowKeysModal(true)}
+                      className="rounded-lg bg-[var(--wa-accent)] px-3 py-1 font-semibold text-white hover:opacity-90"
+                    >
+                      Add Keys
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {visibleMessages.map((msg, idx) => {
+                const prevMsg = idx > 0 ? visibleMessages[idx - 1] : null;
+                const currentDay = new Date(msg.createdAt).toDateString();
+                const prevDay = prevMsg
+                  ? new Date(prevMsg.createdAt).toDateString()
+                  : null;
+                const showDate = currentDay !== prevDay;
+                const showTail =
+                  !prevMsg ||
+                  prevMsg.senderId !== msg.senderId ||
+                  showDate;
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    {showDate && (
+                      <div className="my-2.5 flex justify-center">
+                        <span className="rounded-lg bg-[var(--wa-header)] px-3 py-1 text-[11px] font-medium text-[var(--wa-muted)] shadow-xs">
+                          {formatDateDivider(msg.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <MessageBubble
+                      message={msg}
+                      showTail={showTail}
+                      onReply={(m) => {
+                        setReplyTo(m);
+                        textareaRef.current?.focus();
+                      }}
+                      onRetry={handleRetryMessage}
+                    />
+                  </React.Fragment>
+                );
+              })}
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Bottom Composer Area */}
-            <div className="relative border-t border-[var(--wa-border)] bg-[var(--wa-header)] px-3 sm:px-5 py-2.5">
+            {/* Bottom WhatsApp Composer */}
+            <div className="relative border-t border-[var(--wa-border)] bg-[var(--wa-header)] px-3 sm:px-4 py-2.5">
               {/* @mention Autocomplete Popup */}
               {mentionQuery !== null && mentionCandidates.length > 0 && (
-                <div className="absolute bottom-full left-4 mb-2 w-72 overflow-hidden rounded-xl border border-[var(--wa-border)] bg-[var(--wa-sidebar)] shadow-xl">
-                  <div className="border-b border-[var(--wa-border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--wa-muted)]">
-                    Mention AI Participant
-                  </div>
+                <div className="absolute bottom-full left-4 mb-2 w-68 overflow-hidden rounded-xl border border-[var(--wa-border)] bg-[var(--wa-sidebar)] shadow-xl">
                   {mentionCandidates.map((cand, idx) => (
                     <button
                       key={cand.id}
                       type="button"
                       onClick={() => insertMention(cand.handle)}
-                      className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition ${
+                      className={`flex w-full items-center justify-between px-3.5 py-2 text-left text-xs transition ${
                         idx === mentionIndex
-                          ? "bg-[var(--wa-accent)]/20"
-                          : "hover:bg-black/5 dark:hover:bg-white/5"
+                          ? "bg-[var(--wa-active)]"
+                          : "hover:bg-[var(--wa-hover)]"
                       }`}
                     >
                       <span className="font-medium" style={{ color: cand.color }}>
@@ -1005,12 +1269,12 @@ export default function ChatApp() {
                 </div>
               )}
 
-              {/* Reply-to preview bar */}
+              {/* Quote-reply banner */}
               {replyTo && (
-                <div className="mb-2 flex items-center justify-between rounded-lg border-l-4 border-[var(--wa-accent)] bg-black/5 dark:bg-black/25 px-3 py-1.5 text-xs">
+                <div className="mb-2 flex items-center justify-between rounded-lg border-l-4 border-[var(--wa-accent)] bg-black/15 px-3 py-1.5 text-xs">
                   <div className="min-w-0">
                     <div className="font-semibold text-[var(--wa-accent)]">
-                      Replying to {replyTo.senderName}
+                      {replyTo.senderName}
                     </div>
                     <div className="truncate text-[var(--wa-muted)]">
                       {replyTo.content}
@@ -1026,18 +1290,15 @@ export default function ChatApp() {
                 </div>
               )}
 
-              {/* Quick-select target pills */}
+              {/* Compact Model Target Pills */}
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] text-[var(--wa-muted)] mr-0.5">
-                  Send to:
-                </span>
                 <button
                   type="button"
                   onClick={() => setSelectedPillIds([])}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition border ${
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                     selectedPillIds.length === 0
-                      ? "border-[var(--wa-accent)] bg-[var(--wa-accent)]/20 text-[var(--wa-accent)]"
-                      : "border-[var(--wa-border)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
+                      ? "bg-[var(--wa-accent)] text-white"
+                      : "bg-[var(--wa-sidebar)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
                   }`}
                 >
                   @all
@@ -1054,29 +1315,26 @@ export default function ChatApp() {
                           ? togglePill(model.id)
                           : setShowKeysModal(true)
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition border ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                         active
-                          ? "border-[var(--wa-accent)] bg-[var(--wa-accent)]/20 text-[var(--wa-text)]"
-                          : "border-[var(--wa-border)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
+                          ? "bg-[var(--wa-accent)] text-white"
+                          : "bg-[var(--wa-sidebar)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
                       }`}
-                      title={
-                        route.available
-                          ? `Toggle @${model.handle}`
-                          : `Click to add key for ${model.name}`
-                      }
                     >
                       <span
                         className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: model.color }}
+                        style={{
+                          backgroundColor: active ? "#ffffff" : model.color,
+                        }}
                       />
                       @{model.handle}
-                      {!route.available && <Lock className="h-2.5 w-2.5 opacity-70" />}
+                      {!route.available && <Lock className="h-2.5 w-2.5 opacity-60" />}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Input Box & Send Button */}
+              {/* WhatsApp Rounded Input + Circular Send */}
               <div className="flex items-end gap-2">
                 <textarea
                   ref={textareaRef}
@@ -1084,24 +1342,25 @@ export default function ChatApp() {
                   value={input}
                   onChange={(e) => handleInputChange(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Type a message… use @claude @gemini @gpt @deepseek or @all"
-                  className="max-h-36 min-h-[42px] flex-1 resize-none rounded-xl border border-[var(--wa-border)] bg-[var(--wa-sidebar)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--wa-accent)]"
+                  placeholder="Type a message (@claude, @gemini, @gpt, @deepseek, @all)"
+                  className="max-h-36 min-h-[42px] flex-1 resize-none rounded-lg bg-[var(--wa-input)] px-3.5 py-2.5 text-[14px] outline-none placeholder:text-[var(--wa-muted)]"
                 />
                 <button
                   type="button"
                   onClick={handleSend}
                   disabled={!input.trim() || typingModels.length > 0}
-                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-[var(--wa-accent)] text-white transition hover:opacity-90 disabled:opacity-40"
-                  title="Send message"
+                  className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-[var(--wa-accent)] text-white transition hover:opacity-90 disabled:opacity-40"
+                  title="Send"
                 >
-                  <Send className="h-4 w-4" />
+                  <Send className="h-4.5 w-4.5" />
                 </button>
               </div>
             </div>
           </>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-[var(--wa-muted)]">
-            <p className="text-sm">Select or create an AI Group to start chatting.</p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-[var(--wa-muted)]">
+            <Logo size={56} />
+            <p className="text-sm">Select or create a group to start chatting</p>
           </div>
         )}
       </main>
