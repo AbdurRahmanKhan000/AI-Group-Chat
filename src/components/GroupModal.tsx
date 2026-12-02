@@ -52,10 +52,9 @@ export default function GroupModal({
   const [memberIds, setMemberIds] = useState<string[]>(
     existingRoom?.memberIds || [
       "openrouter-free",
-      "claude-3.5-sonnet",
-      "gemini-1.5-flash",
-      "gpt-4o",
-      "deepseek-v3",
+      "gemma-4-31b-free",
+      "nemotron-3.5-super-free",
+      "ernie-5.5-flash-free",
     ]
   );
   const [modelRoles, setModelRoles] = useState<Record<string, string>>(

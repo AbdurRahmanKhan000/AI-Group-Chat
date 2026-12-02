@@ -115,76 +115,73 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
     return out;
   };
 
-  const squadMembers = [
+  const freeMembers = [
     "openrouter-free",
-    "claude-3.5-sonnet",
-    "gemini-1.5-flash",
-    "gpt-4o",
-    "deepseek-v3",
+    "gemma-4-31b-free",
+    "nemotron-3.5-super-free",
+    "ernie-5.5-flash-free",
   ];
-  const codeMembers = ["claude-3.5-sonnet", "deepseek-v3", "gpt-4.1"];
-  const debateMembers = [
-    "openrouter-free",
-    "claude-3.5-sonnet",
-    "gemini-1.5-pro",
-    "gpt-4o",
+  const flagshipMembers = [
+    "claude-sonnet-5.5",
+    "gemini-4-hydrogen",
+    "gpt-6.2-sol",
+    "deepseek-v4.1-flash",
+    "grok-4.3",
+  ];
+  const codeMembers = [
+    "claude-sonnet-5.5",
+    "deepseek-v4.1-flash",
+    "gpt-6-luna",
   ];
 
   const rooms: ChatRoom[] = [
     {
-      id: "room-all-star",
-      name: "All-Star AI Council",
-      emoji: "🧠",
-      description: "Free AI, Claude, Gemini, ChatGPT & DeepSeek",
-      memberIds: squadMembers,
-      modelRoles: roleMap(squadMembers),
+      id: "room-free-squad",
+      name: "Free AI Squad ($0)",
+      emoji: "🆓",
+      description: "Free Router, Gemma 4, Nemotron 3.5 & ERNIE 5.5",
+      memberIds: freeMembers,
+      modelRoles: roleMap(freeMembers),
       contextLimit: 20,
       debateRounds: 1,
-      lastMessagePreview: "Mention @free, @claude, @gemini, @gpt, @deepseek or @all",
+      lastMessagePreview: "Works free with $0 OpenRouter credits! Try @all",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 3000,
       updatedAt: now,
     },
     {
-      id: "room-code-squad",
-      name: "Code & Architecture",
-      emoji: "💻",
-      description: "Claude 3.5, DeepSeek V3 & GPT-4.1",
-      memberIds: codeMembers,
-      modelRoles: roleMap(codeMembers, {
-        "claude-3.5-sonnet":
-          "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
-        "deepseek-v3":
-          "Speedy full-stack engineer. Provide clean, copy-pasteable implementation code.",
-        "gpt-4.1":
-          "Strict code reviewer. Spot subtle bugs, edge cases, and performance bottlenecks.",
-      }),
-      contextLimit: 24,
+      id: "room-all-star",
+      name: "Flagship AI Council",
+      emoji: "🧠",
+      description: "Claude 5.5, Gemini 4, GPT-6.2, DeepSeek V4.1 & Grok 4.3",
+      memberIds: flagshipMembers,
+      modelRoles: roleMap(flagshipMembers),
+      contextLimit: 20,
       debateRounds: 1,
-      lastMessagePreview: "Ready for code reviews & system design",
+      lastMessagePreview: "Mention @claude, @gemini, @gpt, @deepseek, @grok or @all",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 2000,
       updatedAt: now - 1000,
     },
     {
-      id: "room-debate-club",
-      name: "Debate Arena",
-      emoji: "⚡",
-      description: "AI-to-AI Discuss Mode",
-      memberIds: debateMembers,
-      modelRoles: roleMap(debateMembers, {
-        "claude-3.5-sonnet":
-          "Careful ethicist & nuance finder. Highlight trade-offs and human impact.",
-        "gemini-1.5-pro":
-          "Evidence-driven synthesizer. Compare frameworks and look for broader patterns.",
-        "gpt-4o":
-          "Bold pragmatist & devil's advocate. Challenge consensus and push for concrete decisions.",
+      id: "room-code-squad",
+      name: "Code & Architecture",
+      emoji: "💻",
+      description: "Claude 5.5, DeepSeek V4.1 & GPT-6 Luna",
+      memberIds: codeMembers,
+      modelRoles: roleMap(codeMembers, {
+        "claude-sonnet-5.5":
+          "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
+        "deepseek-v4.1-flash":
+          "Speedy full-stack engineer. Provide clean, copy-pasteable implementation code.",
+        "gpt-6-luna":
+          "Strict code reviewer. Spot subtle bugs, edge cases, and performance bottlenecks.",
       }),
-      contextLimit: 16,
-      debateRounds: 2,
-      lastMessagePreview: "Send a topic, then tap Discuss",
+      contextLimit: 24,
+      debateRounds: 1,
+      lastMessagePreview: "Ready for code reviews & system design",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 1000,
@@ -198,11 +195,18 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
 }
 
 const DEPRECATED_MODEL_MAP: Record<string, string> = {
-  "claude-sonnet-4": "claude-3.5-sonnet",
-  "claude-3.5-haiku": "claude-3.7-sonnet",
-  "gemini-2.5-pro": "gemini-1.5-pro",
-  "gemini-2.5-flash": "gemini-1.5-flash",
-  "deepseek-r1": "deepseek-v3",
+  "claude-sonnet-4": "claude-sonnet-5.5",
+  "claude-3.5-sonnet": "claude-sonnet-5.5",
+  "claude-3.7-sonnet": "claude-sonnet-5.5",
+  "claude-3.5-haiku": "claude-haiku-5.5",
+  "gemini-2.5-pro": "gemini-4-hydrogen",
+  "gemini-2.5-flash": "gemini-4-hydrogen",
+  "gemini-1.5-pro": "gemini-4-hydrogen",
+  "gemini-1.5-flash": "gemma-4-31b-free",
+  "gpt-4o": "gpt-6.2-sol",
+  "gpt-4.1": "gpt-6-luna",
+  "deepseek-r1": "deepseek-v4.1-flash",
+  "deepseek-v3": "deepseek-v4.1-flash",
   "grok-3": "grok-4.3",
 };
 
