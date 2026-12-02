@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --wa-bg: #efeae2;
+    --wa-sidebar: #ffffff;
+    --wa-header: #f0f2f5;
+    --wa-bubble-user: #d9fdd3;
+    --wa-bubble-ai: #ffffff;
+    --wa-border: #e9edef;
+    --wa-text: #111b21;
+    --wa-muted: #667781;
+    --wa-accent: #00a884;
+  }
+
+  .dark {
+    --wa-bg: #0b141a;
+    --wa-sidebar: #111b21;
+    --wa-header: #202c33;
+    --wa-bubble-user: #005c4b;
+    --wa-bubble-ai: #202c33;
+    --wa-border: #2a3942;
+    --wa-text: #e9edef;
+    --wa-muted: #8696a0;
+    --wa-accent: #00a884;
+  }
+
+  body {
+    background-color: var(--wa-bg);
+    color: var(--wa-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+}
+
+/* Subtle WhatsApp-like chat wallpaper pattern */
+.wa-wallpaper {
+  background-color: var(--wa-bg);
+  background-image: radial-gradient(rgba(128, 128, 128, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Clean custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(134, 150, 160, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(134, 150, 160, 0.55);
+}
+
+/* Highlight.js / code block styling inside markdown */
+.prose pre {
+  background: #1e293b;
+  color: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 0.5rem 0;
+}
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+}
+.prose :not(pre) > code {
+  background: rgba(128, 128, 128, 0.16);
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.25rem;
+}
+.prose p {
+  margin: 0.35rem 0;
+}
+.prose p:first-child {
+  margin-top: 0;
+}
+.prose p:last-child {
+  margin-bottom: 0;
+}
+.prose ul, .prose ol {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+}
+.prose ul {
+  list-style-type: disc;
+}
+.prose ol {
+  list-style-type: decimal;
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+.prose th, .prose td {
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
