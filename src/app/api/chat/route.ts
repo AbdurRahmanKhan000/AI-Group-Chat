@@ -60,6 +60,24 @@ async function openUpstreamStream(
   appOrigin: string,
   signal: AbortSignal
 ): Promise<Response> {
+  if (provider === "free_no_key") {
+    return fetch("https://text.pollinations.ai/openai", {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: model || "openai-fast",
+        stream: true,
+        messages: [
+          ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+          ...messages,
+        ],
+      }),
+    });
+  }
+
   if (provider === "openrouter") {
     return fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -223,14 +241,6 @@ async function openUpstreamStream(
 }
 
 export async function POST(req: NextRequest) {
-  const apiKey = req.headers.get("x-provider-key")?.trim() || "";
-  if (!apiKey) {
-    return Response.json(
-      { error: "Missing API key in x-provider-key header." },
-      { status: 401, headers: NO_STORE_HEADERS }
-    );
-  }
-
   let body: ChatRequestBody;
   try {
     body = (await req.json()) as ChatRequestBody;
@@ -250,6 +260,7 @@ export async function POST(req: NextRequest) {
   }
 
   const validProviders: ProviderId[] = [
+    "free_no_key",
     "openrouter",
     "openai",
     "anthropic",
@@ -260,6 +271,14 @@ export async function POST(req: NextRequest) {
     return Response.json(
       { error: "Unsupported provider." },
       { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
+  const apiKey = req.headers.get("x-provider-key")?.trim() || "";
+  if (provider !== "free_no_key" && !apiKey) {
+    return Response.json(
+      { error: "Missing API key in x-provider-key header." },
+      { status: 401, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -302,6 +321,31 @@ export async function POST(req: NextRequest) {
       { error: errorDetail },
       { status: upstream.status || 502, headers: NO_STORE_HEADERS }
     );
+  }
+
+  // Handle non-SSE JSON responses (e.g. if free_no_key returns plain JSON)
+  const contentType = upstream.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    try {
+      const json = await upstream.json();
+      const text = json?.choices?.[0]?.message?.content || "";
+      const singleStream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (text) controller.enqueue(sseLine({ type: "delta", text }));
+          controller.enqueue(sseLine({ type: "done" }));
+          controller.close();
+        },
+      });
+      return new Response(singleStream, {
+        headers: {
+          ...NO_STORE_HEADERS,
+          "Content-Type": "text/event-stream; charset=utf-8",
+          Connection: "keep-alive",
+        },
+      });
+    } catch {
+      // fall through to stream reader
+    }
   }
 
   const upstreamReader = upstream.body.getReader();

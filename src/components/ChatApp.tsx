@@ -459,17 +459,20 @@ export default function ChatApp() {
   const handleSend = async () => {
     if (!activeRoom || !input.trim() || typingModels.length > 0) return;
 
-    if (!hasAnyApiKey(keys)) {
-      setShowKeysModal(true);
-      return;
-    }
-
     const userText = input.trim();
     const { targets } = parseMentionTargets(
       userText,
       roomModels,
       selectedPillIds
     );
+
+    const anyTargetReady = targets.some(
+      (m) => resolveModelRoute(m, keys).available
+    );
+    if (!anyTargetReady) {
+      setShowKeysModal(true);
+      return;
+    }
 
     const userMessage: ChatMessage = {
       id: `msg-${Date.now()}-user`,
@@ -1199,8 +1202,10 @@ export default function ChatApp() {
               {/* Compact Setup Prompt when no keys exist */}
               {!hasAnyApiKey(keys) && (
                 <div className="my-3 flex justify-center px-4">
-                  <div className="flex items-center gap-3 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)] px-4 py-2.5 text-xs shadow-sm">
-                    <span>Add your API keys to start chatting</span>
+                  <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-header)] px-4 py-2.5 text-xs shadow-sm">
+                    <span>
+                      <strong>GPT Free</strong> works with no key! Add an OpenRouter or provider key to unlock more.
+                    </span>
                     <button
                       type="button"
                       onClick={() => setShowKeysModal(true)}

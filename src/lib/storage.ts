@@ -116,9 +116,11 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
   };
 
   const freeMembers = [
+    "free-gpt-luna",
     "openrouter-free",
     "gemma-4-31b-free",
     "nemotron-3.5-super-free",
+    "nemotron-3-ultra-free",
     "ernie-5.5-flash-free",
   ];
   const flagshipMembers = [
@@ -139,12 +141,12 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-free-squad",
       name: "Free AI Squad ($0)",
       emoji: "🆓",
-      description: "Free Router, Gemma 4, Nemotron 3.5 & ERNIE 5.5",
+      description: "GPT Free (No Key) + OpenRouter Free Models",
       memberIds: freeMembers,
       modelRoles: roleMap(freeMembers),
       contextLimit: 20,
       debateRounds: 1,
-      lastMessagePreview: "Works free with $0 OpenRouter credits! Try @all",
+      lastMessagePreview: "Works free ($0)! Try @gpt-free or @all",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 3000,
@@ -249,6 +251,17 @@ export async function initializeAndLoadRooms(): Promise<ChatRoom[]> {
       migratedRooms.push(updated);
     } else {
       migratedRooms.push(room);
+    }
+  }
+
+  // Ensure Free AI Squad ($0) exists even for returning users
+  if (!migratedRooms.some((r) => r.id === "room-free-squad")) {
+    const starterFree = createStarterData().rooms.find(
+      (r) => r.id === "room-free-squad"
+    );
+    if (starterFree) {
+      await saveRoom(starterFree);
+      migratedRooms.unshift(starterFree);
     }
   }
 

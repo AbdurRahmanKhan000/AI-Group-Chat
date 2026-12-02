@@ -13,11 +13,19 @@ export const PROVIDER_META: Record<
     expectedPrefix: string;
   }
 > = {
+  free_no_key: {
+    label: "Built-in Free (No Key)",
+    placeholder: "No API key needed",
+    docsUrl: "https://pollinations.ai",
+    description: "Works immediately without any API key or payment.",
+    badgeColor: "#00a884",
+    expectedPrefix: "",
+  },
   openrouter: {
     label: "OpenRouter",
     placeholder: "sk-or-v1-...",
     docsUrl: "https://openrouter.ai/keys",
-    description: "One key unlocks free (:free) & paid models across all providers.",
+    description: "One key unlocks all 11 OpenRouter (:free) & paid models.",
     badgeColor: "#6366f1",
     expectedPrefix: "sk-or-",
   },
@@ -56,15 +64,33 @@ export const PROVIDER_META: Record<
 };
 
 export const BUILTIN_MODELS: ModelDefinition[] = [
-  // --- FREE ($0) MODELS ON OPENROUTER ---
+  // --- ZERO-KEY BUILT-IN FREE MODEL ---
+  {
+    id: "free-gpt-luna",
+    handle: "gpt-free",
+    name: "GPT-6 Luna (No Key)",
+    shortName: "GPT Free",
+    nativeProvider: "free_no_key",
+    directModelId: "openai-fast",
+    openRouterModelId: "openai/gpt-6-luna",
+    color: "#00a884",
+    avatarBg: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+    tagline: "100% Free — Works with NO API key required",
+    defaultRole:
+      "Helpful, fast AI assistant collaborating in a multi-AI group chat.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+
+  // --- ALL LIVE OPENROUTER :FREE MODELS ($0 WITH OPENROUTER KEY) ---
   {
     id: "openrouter-free",
     handle: "free",
     name: "OpenRouter Free Router",
-    shortName: "Free Router",
+    shortName: "OR Free",
     nativeProvider: "openai",
     openRouterModelId: "openrouter/free",
-    color: "#00a884",
+    color: "#10b981",
     avatarBg: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
     tagline: "Auto-picks a live $0 free model on OpenRouter",
     defaultRole:
@@ -81,9 +107,24 @@ export const BUILTIN_MODELS: ModelDefinition[] = [
     openRouterModelId: "google/gemma-4-31b-it:free",
     color: "#4285f4",
     avatarBg: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    tagline: "Free Google open-weights model via OpenRouter",
+    tagline: "Free Google 31B model via OpenRouter",
     defaultRole:
       "Clear, analytical Google AI assistant. Organize ideas and explain concepts cleanly.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
+    id: "gemma-4-26b-free",
+    handle: "gemma-fast",
+    name: "Google Gemma 4 26B (Free)",
+    shortName: "Gemma 26B",
+    nativeProvider: "google",
+    openRouterModelId: "google/gemma-4-26b-a4b-it:free",
+    color: "#60a5fa",
+    avatarBg: "bg-sky-500/20 text-sky-400 border-sky-500/30",
+    tagline: "Free fast Google Gemma 4 MoE via OpenRouter",
+    defaultRole:
+      "Fast, crisp brainstorming partner.",
     inputPricePer1M: 0,
     outputPricePer1M: 0,
   },
@@ -96,17 +137,32 @@ export const BUILTIN_MODELS: ModelDefinition[] = [
     openRouterModelId: "nvidia/nemotron-3.5-super-vl:free",
     color: "#76b900",
     avatarBg: "bg-lime-500/20 text-lime-400 border-lime-500/30",
-    tagline: "Free high-capability reasoning model via OpenRouter",
+    tagline: "Free NVIDIA Super VL reasoning model via OpenRouter",
     defaultRole:
       "Rigorous technical thinker. Verify logic and provide structured answers.",
     inputPricePer1M: 0,
     outputPricePer1M: 0,
   },
   {
+    id: "nemotron-3.5-lightning-free",
+    handle: "nemotron-fast",
+    name: "NVIDIA Nemotron 3.5 Lightning (Free)",
+    shortName: "Nemo Light",
+    nativeProvider: "openai",
+    openRouterModelId: "nvidia/nemotron-3.5-lightning:free",
+    color: "#a3e635",
+    avatarBg: "bg-lime-500/20 text-lime-400 border-lime-500/30",
+    tagline: "Free ultra-fast NVIDIA model via OpenRouter",
+    defaultRole:
+      "Quick, direct collaborator.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
     id: "nemotron-3-ultra-free",
     handle: "nemotron-ultra",
-    name: "NVIDIA Nemotron 3 Ultra (Free)",
-    shortName: "Nemotron Ultra",
+    name: "NVIDIA Nemotron 3 Ultra 550B (Free)",
+    shortName: "Nemo Ultra",
     nativeProvider: "openai",
     openRouterModelId: "nvidia/nemotron-3-ultra-550b-a55b:free",
     color: "#84cc16",
@@ -114,6 +170,21 @@ export const BUILTIN_MODELS: ModelDefinition[] = [
     tagline: "Free 550B MoE reasoning model via OpenRouter",
     defaultRole:
       "Deep problem solver and architect.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
+    id: "nemotron-3-nano-free",
+    handle: "nemotron-nano",
+    name: "NVIDIA Nemotron 3 Nano Omni (Free)",
+    shortName: "Nemo Nano",
+    nativeProvider: "openai",
+    openRouterModelId: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    color: "#4ade80",
+    avatarBg: "bg-green-500/20 text-green-400 border-green-500/30",
+    tagline: "Free 30B reasoning model via OpenRouter",
+    defaultRole:
+      "Step-by-step logical reasoner.",
     inputPricePer1M: 0,
     outputPricePer1M: 0,
   },
@@ -129,6 +200,51 @@ export const BUILTIN_MODELS: ModelDefinition[] = [
     tagline: "Free fast general assistant via OpenRouter",
     defaultRole:
       "Fast, concise brainstorming partner.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
+    id: "liquid-lfm-3-free",
+    handle: "liquid",
+    name: "LiquidAI LFM3 1.7B (Free)",
+    shortName: "LiquidAI",
+    nativeProvider: "openai",
+    openRouterModelId: "liquid/lfm-3-1.7b:free",
+    color: "#22d3ee",
+    avatarBg: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
+    tagline: "Free lightweight Liquid model via OpenRouter",
+    defaultRole:
+      "Concise, snappy responder.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
+    id: "recursive-flint-free",
+    handle: "flint",
+    name: "Recursive Flint (Free)",
+    shortName: "Flint",
+    nativeProvider: "openai",
+    openRouterModelId: "recursive/flint-v1.0:free",
+    color: "#c084fc",
+    avatarBg: "bg-purple-500/20 text-purple-400 border-purple-500/30",
+    tagline: "Free Recursive Flint model via OpenRouter",
+    defaultRole:
+      "Creative, thoughtful collaborator.",
+    inputPricePer1M: 0,
+    outputPricePer1M: 0,
+  },
+  {
+    id: "scaledown-toolcall-free",
+    handle: "scaledown",
+    name: "ScaleDown Toolcall (Free)",
+    shortName: "ScaleDown",
+    nativeProvider: "openai",
+    openRouterModelId: "scaledown/toolcall:free",
+    color: "#f472b6",
+    avatarBg: "bg-pink-500/20 text-pink-400 border-pink-500/30",
+    tagline: "Free structured assistant via OpenRouter",
+    defaultRole:
+      "Structured, practical assistant.",
     inputPricePer1M: 0,
     outputPricePer1M: 0,
   },
@@ -199,22 +315,6 @@ export const BUILTIN_MODELS: ModelDefinition[] = [
     outputPricePer1M: 10.0,
   },
   {
-    id: "gpt-6-luna",
-    handle: "gpt-luna",
-    name: "OpenAI GPT-6 Luna",
-    shortName: "GPT-6 Luna",
-    nativeProvider: "openai",
-    directModelId: "gpt-6-luna",
-    openRouterModelId: "openai/gpt-6-luna",
-    color: "#34d399",
-    avatarBg: "bg-teal-500/20 text-teal-400 border-teal-500/30",
-    tagline: "Fast, ultra-affordable OpenAI GPT-6 model",
-    defaultRole:
-      "Fast, practical collaborator.",
-    inputPricePer1M: 0.1,
-    outputPricePer1M: 0.5,
-  },
-  {
     id: "deepseek-v4.1-flash",
     handle: "deepseek",
     name: "DeepSeek V4.1 Flash",
@@ -262,6 +362,15 @@ export function resolveModelRoute(
   model: ModelDefinition,
   keys: ApiKeys
 ): ResolvedRoute {
+  if (model.nativeProvider === "free_no_key") {
+    return {
+      available: true,
+      provider: "free_no_key",
+      apiKey: "free",
+      upstreamModelId: model.directModelId || "openai-fast",
+    };
+  }
+
   const hasDirect =
     Boolean(model.directModelId) && Boolean(keys[model.nativeProvider]?.trim());
   const hasOpenRouter = Boolean(keys.openrouter?.trim());

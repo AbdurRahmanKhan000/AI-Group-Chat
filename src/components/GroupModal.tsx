@@ -51,6 +51,7 @@ export default function GroupModal({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [memberIds, setMemberIds] = useState<string[]>(
     existingRoom?.memberIds || [
+      "free-gpt-luna",
       "openrouter-free",
       "gemma-4-31b-free",
       "nemotron-3.5-super-free",

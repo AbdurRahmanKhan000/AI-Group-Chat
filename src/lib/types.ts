@@ -1,4 +1,5 @@
 export type ProviderId =
+  | "free_no_key"
   | "openrouter"
   | "openai"
   | "anthropic"
