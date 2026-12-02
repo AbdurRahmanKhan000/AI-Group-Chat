@@ -14,6 +14,7 @@ import {
   Copy,
   Reply,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 import type { ChatMessage } from "@/lib/types";
 import { formatCost, PROVIDER_META } from "@/lib/models";
@@ -22,6 +23,7 @@ interface MessageBubbleProps {
   message: ChatMessage;
   onReply: (msg: ChatMessage) => void;
   onRetry?: (msg: ChatMessage) => void;
+  onDelete?: (msg: ChatMessage) => void;
   showTail?: boolean;
 }
 
@@ -90,6 +92,7 @@ export default function MessageBubble({
   message,
   onReply,
   onRetry,
+  onDelete,
   showTail = true,
 }: MessageBubbleProps) {
   const [copiedMsg, setCopiedMsg] = useState(false);
@@ -160,7 +163,7 @@ export default function MessageBubble({
         {/* Hover quick actions */}
         <div
           className={`absolute top-1 z-10 flex items-center gap-0.5 rounded-md bg-[var(--wa-header)]/95 px-1 py-0.5 shadow border border-[var(--wa-border)] opacity-0 transition group-hover:opacity-100 ${
-            isUser ? "-left-14" : "-right-14"
+            isUser ? "-left-20" : "-right-20"
           }`}
         >
           <button
@@ -183,6 +186,16 @@ export default function MessageBubble({
               <Copy className="h-3.5 w-3.5" />
             )}
           </button>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(message)}
+              className="p-1 text-[var(--wa-muted)] hover:text-red-400"
+              title="Delete message"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Sender header for AI messages */}

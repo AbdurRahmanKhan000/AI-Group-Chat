@@ -64,6 +64,14 @@
   background: rgba(134, 150, 160, 0.5);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Code block styling inside markdown */
 .prose pre {
   background: #0d161c;

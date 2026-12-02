@@ -38,6 +38,7 @@ import {
   clearAllUserData,
   clearRoomMessages,
   DEFAULT_API_KEYS,
+  deleteMessage,
   deleteRoom,
   hasAnyApiKey,
   initializeAndLoadRooms,
@@ -509,6 +510,11 @@ export default function ChatApp() {
     );
 
     abortControllerRef.current = null;
+  };
+
+  const handleDeleteMessage = async (msg: ChatMessage) => {
+    await deleteMessage(msg.id);
+    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
   };
 
   const handleRetryMessage = async (failedMsg: ChatMessage) => {
@@ -1235,6 +1241,7 @@ export default function ChatApp() {
                         textareaRef.current?.focus();
                       }}
                       onRetry={handleRetryMessage}
+                      onDelete={handleDeleteMessage}
                     />
                   </React.Fragment>
                 );
@@ -1290,12 +1297,12 @@ export default function ChatApp() {
                 </div>
               )}
 
-              {/* Compact Model Target Pills */}
-              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              {/* Compact Horizontal Model Target Pills */}
+              <div className="mb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button
                   type="button"
                   onClick={() => setSelectedPillIds([])}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                     selectedPillIds.length === 0
                       ? "bg-[var(--wa-accent)] text-white"
                       : "bg-[var(--wa-sidebar)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"
@@ -1315,7 +1322,7 @@ export default function ChatApp() {
                           ? togglePill(model.id)
                           : setShowKeysModal(true)
                       }
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
                         active
                           ? "bg-[var(--wa-accent)] text-white"
                           : "bg-[var(--wa-sidebar)] text-[var(--wa-muted)] hover:text-[var(--wa-text)]"

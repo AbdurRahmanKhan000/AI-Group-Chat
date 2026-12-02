@@ -115,21 +115,32 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
     return out;
   };
 
-  const squadMembers = ["claude-sonnet-4", "gemini-2.5-pro", "gpt-4o", "deepseek-r1"];
-  const codeMembers = ["claude-sonnet-4", "deepseek-v3", "gpt-4.1"];
-  const debateMembers = ["claude-sonnet-4", "gemini-2.5-pro", "gpt-4o", "deepseek-r1"];
+  const squadMembers = [
+    "openrouter-free",
+    "claude-3.5-sonnet",
+    "gemini-1.5-flash",
+    "gpt-4o",
+    "deepseek-v3",
+  ];
+  const codeMembers = ["claude-3.5-sonnet", "deepseek-v3", "gpt-4.1"];
+  const debateMembers = [
+    "openrouter-free",
+    "claude-3.5-sonnet",
+    "gemini-1.5-pro",
+    "gpt-4o",
+  ];
 
   const rooms: ChatRoom[] = [
     {
       id: "room-all-star",
       name: "All-Star AI Council",
       emoji: "🧠",
-      description: "Claude, Gemini, ChatGPT & DeepSeek",
+      description: "Free AI, Claude, Gemini, ChatGPT & DeepSeek",
       memberIds: squadMembers,
       modelRoles: roleMap(squadMembers),
       contextLimit: 20,
       debateRounds: 1,
-      lastMessagePreview: "Mention @claude, @gemini, @gpt, @deepseek or @all",
+      lastMessagePreview: "Mention @free, @claude, @gemini, @gpt, @deepseek or @all",
       totalTokens: 0,
       totalCost: 0,
       createdAt: now - 3000,
@@ -139,12 +150,15 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-code-squad",
       name: "Code & Architecture",
       emoji: "💻",
-      description: "Claude, DeepSeek V3 & GPT-4.1",
+      description: "Claude 3.5, DeepSeek V3 & GPT-4.1",
       memberIds: codeMembers,
       modelRoles: roleMap(codeMembers, {
-        "claude-sonnet-4": "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
-        "deepseek-v3": "Speedy full-stack engineer. Provide clean, copy-pasteable implementation code.",
-        "gpt-4.1": "Strict code reviewer. Spot subtle bugs, edge cases, and performance bottlenecks.",
+        "claude-3.5-sonnet":
+          "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
+        "deepseek-v3":
+          "Speedy full-stack engineer. Provide clean, copy-pasteable implementation code.",
+        "gpt-4.1":
+          "Strict code reviewer. Spot subtle bugs, edge cases, and performance bottlenecks.",
       }),
       contextLimit: 24,
       debateRounds: 1,
@@ -161,10 +175,12 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       description: "AI-to-AI Discuss Mode",
       memberIds: debateMembers,
       modelRoles: roleMap(debateMembers, {
-        "claude-sonnet-4": "Careful ethicist & nuance finder. Highlight trade-offs and human impact.",
-        "gemini-2.5-pro": "Evidence-driven synthesizer. Compare frameworks and look for broader patterns.",
-        "gpt-4o": "Bold pragmatist & devil's advocate. Challenge consensus and push for concrete decisions.",
-        "deepseek-r1": "First-principles logician. Test arguments for logical consistency and hidden assumptions.",
+        "claude-3.5-sonnet":
+          "Careful ethicist & nuance finder. Highlight trade-offs and human impact.",
+        "gemini-1.5-pro":
+          "Evidence-driven synthesizer. Compare frameworks and look for broader patterns.",
+        "gpt-4o":
+          "Bold pragmatist & devil's advocate. Challenge consensus and push for concrete decisions.",
       }),
       contextLimit: 16,
       debateRounds: 2,
@@ -180,6 +196,15 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
 
   return { rooms, messages };
 }
+
+const DEPRECATED_MODEL_MAP: Record<string, string> = {
+  "claude-sonnet-4": "claude-3.5-sonnet",
+  "claude-3.5-haiku": "claude-3.7-sonnet",
+  "gemini-2.5-pro": "gemini-1.5-pro",
+  "gemini-2.5-flash": "gemini-1.5-flash",
+  "deepseek-r1": "deepseek-v3",
+  "grok-3": "grok-4.3",
+};
 
 export async function initializeAndLoadRooms(): Promise<ChatRoom[]> {
   const db = await openDb();
@@ -204,7 +229,26 @@ export async function initializeAndLoadRooms(): Promise<ChatRoom[]> {
     return starter.rooms.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  return rooms.sort((a, b) => b.updatedAt - a.updatedAt);
+  // Migrate any deprecated model IDs in existing rooms automatically
+  const migratedRooms: ChatRoom[] = [];
+  for (const room of rooms) {
+    let changed = false;
+    const nextMembers: string[] = [];
+    for (const id of room.memberIds) {
+      const mapped = DEPRECATED_MODEL_MAP[id] || id;
+      if (mapped !== id) changed = true;
+      if (!nextMembers.includes(mapped)) nextMembers.push(mapped);
+    }
+    if (changed) {
+      const updated = { ...room, memberIds: nextMembers };
+      await saveRoom(updated);
+      migratedRooms.push(updated);
+    } else {
+      migratedRooms.push(room);
+    }
+  }
+
+  return migratedRooms.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export async function saveRoom(room: ChatRoom): Promise<void> {
@@ -247,6 +291,16 @@ export async function saveMessage(msg: ChatMessage): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(MESSAGES_STORE, "readwrite");
     tx.objectStore(MESSAGES_STORE).put(msg);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function deleteMessage(messageId: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(MESSAGES_STORE, "readwrite");
+    tx.objectStore(MESSAGES_STORE).delete(messageId);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
