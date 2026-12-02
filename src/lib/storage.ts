@@ -118,10 +118,10 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
   const freeMembers = [
     "free-gpt-luna",
     "openrouter-free",
-    "gemma-4-31b-free",
     "nemotron-3.5-super-free",
     "nemotron-3-ultra-free",
-    "ernie-5.5-flash-free",
+    "nemotron-3-nano-free",
+    "liquid-lfm-3-free",
   ];
   const flagshipMembers = [
     "claude-sonnet-5.5",
@@ -133,7 +133,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
   const codeMembers = [
     "claude-sonnet-5.5",
     "deepseek-v4.1-flash",
-    "gpt-6-luna",
+    "free-gpt-luna",
   ];
 
   const rooms: ChatRoom[] = [
@@ -141,7 +141,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
       id: "room-free-squad",
       name: "Free AI Squad ($0)",
       emoji: "🆓",
-      description: "GPT Free (No Key) + OpenRouter Free Models",
+      description: "GPT Free, Free Router, Nemotron & LiquidAI",
       memberIds: freeMembers,
       modelRoles: roleMap(freeMembers),
       contextLimit: 20,
@@ -178,7 +178,7 @@ function createStarterData(): { rooms: ChatRoom[]; messages: ChatMessage[] } {
           "Senior systems architect. Focus on clean abstractions, security, and maintainability.",
         "deepseek-v4.1-flash":
           "Speedy full-stack engineer. Provide clean, copy-pasteable implementation code.",
-        "gpt-6-luna":
+        "free-gpt-luna":
           "Strict code reviewer. Spot subtle bugs, edge cases, and performance bottlenecks.",
       }),
       contextLimit: 24,
@@ -200,13 +200,21 @@ const DEPRECATED_MODEL_MAP: Record<string, string> = {
   "claude-sonnet-4": "claude-sonnet-5.5",
   "claude-3.5-sonnet": "claude-sonnet-5.5",
   "claude-3.7-sonnet": "claude-sonnet-5.5",
-  "claude-3.5-haiku": "claude-haiku-5.5",
+  "claude-3.5-haiku": "claude-sonnet-5.5",
+  "claude-haiku-5.5": "claude-sonnet-5.5",
   "gemini-2.5-pro": "gemini-4-hydrogen",
   "gemini-2.5-flash": "gemini-4-hydrogen",
   "gemini-1.5-pro": "gemini-4-hydrogen",
-  "gemini-1.5-flash": "gemma-4-31b-free",
+  "gemini-1.5-flash": "gemini-4-hydrogen",
+  "gemma-4-31b-free": "nemotron-3.5-super-free",
+  "gemma-4-26b-free": "nemotron-3-nano-free",
+  "ernie-5.5-flash-free": "liquid-lfm-3-free",
+  "scaledown-toolcall-free": "openrouter-free",
+  "recursive-flint-free": "openrouter-free",
+  "nemotron-3.5-lightning-free": "nemotron-3.5-super-free",
   "gpt-4o": "gpt-6.2-sol",
-  "gpt-4.1": "gpt-6-luna",
+  "gpt-4.1": "gpt-6.2-sol",
+  "gpt-6-luna": "free-gpt-luna",
   "deepseek-r1": "deepseek-v4.1-flash",
   "deepseek-v3": "deepseek-v4.1-flash",
   "grok-3": "grok-4.3",

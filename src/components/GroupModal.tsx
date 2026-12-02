@@ -53,9 +53,10 @@ export default function GroupModal({
     existingRoom?.memberIds || [
       "free-gpt-luna",
       "openrouter-free",
-      "gemma-4-31b-free",
       "nemotron-3.5-super-free",
-      "ernie-5.5-flash-free",
+      "nemotron-3-ultra-free",
+      "nemotron-3-nano-free",
+      "liquid-lfm-3-free",
     ]
   );
   const [modelRoles, setModelRoles] = useState<Record<string, string>>(
@@ -86,6 +87,14 @@ export default function GroupModal({
     const q = liveSearch.trim().toLowerCase();
     return liveModels
       .filter((m) => {
+        // Exclude batch-only and non-chat utility models
+        if (
+          m.id.includes(":batch") ||
+          m.id.includes("toolcall") ||
+          m.id.includes("lyria")
+        ) {
+          return false;
+        }
         const isFree =
           m.id.endsWith(":free") ||
           m.id === "openrouter/free" ||
